@@ -1,0 +1,11 @@
+function cleanup(){if(disposed)return;disposed=true;cancelAnimationFrame(animationId);clearTimeout(toastTimer);clearTimeout(window.keelWatchdog);resizeObserver?.disconnect();controls?.dispose();disposeVessel(vessel);disposeDimensions();if(scene){const geos=new Set(),mats=new Set(),tex=new Set();scene.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>mats.add(m));o.shadow?.map?.dispose();});for(const m of mats){for(const v of Object.values(m))if(v?.isTexture)tex.add(v);m.dispose();}geos.forEach(g=>g.dispose());tex.forEach(t=>t.dispose());}environmentTarget?.dispose();if(composer){composer.passes.forEach(p=>p.dispose?.());composer.dispose();}renderer?.dispose();}
+window.addEventListener('pagehide',e=>{if(!e.persisted)cleanup();});
+window.keel={validateDNA,runSelfTests,validateGeometry:()=>vessel?validateGeometry(vessel):null,inspect:()=>vessel?{name:vessel.dna.name,dna:vessel.dna.id,brief:{cost:vessel.dna.cost,seed:vessel.dna.seed,finish:vessel.dna.finish,revision:vessel.dna.revision},geometry:vessel.report}:null,getBlueprint,generate:async(cost,seed,options={})=>{if(exporting)return false;$('vessel-cost').value=String(cost);$('vessel-seed').value=String(seed);return generate({restore:options});},setView,export:exportVessel};
+async function start(){
+  try{
+    const params=new URLSearchParams(location.search);if(params.has('cost')){try{$('vessel-cost').value=money.format(parseBudget(params.get('cost')));}catch{}}if(params.has('seed')&&/^\d+$/.test(params.get('seed'))&&Number(params.get('seed'))<=4294967295)$('vessel-seed').value=params.get('seed');
+    const finish=params.get('finish')||document.documentElement.dataset.keelFinish||'auto',revision=Number(params.get('refit')||document.documentElement.dataset.keelRefit||0);$('finish-select').value=['walnut','ivory','graphite'].includes(finish)?finish:'auto';state.revision=Number.isFinite(revision)?clamp(Math.floor(revision),0,99999):0;state.finish=$('finish-select').value;
+    validateDNA();initStage();bindUI();syncFleetState();const ready=await generate({silent:true,restore:{finish:state.finish,revision:state.revision}});if(ready){lastMetrics=performance.now();animationId=requestAnimationFrame(animate);}
+  }catch(error){fatal(error);}
+}
+start();
